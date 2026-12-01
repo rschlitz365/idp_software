@@ -505,7 +505,7 @@ QStringList EventData::spreadsheetDataRecords(int bodcBottleNumber,
   QStringList cellSampleIds=cellSampleIdsByBodcBottleNumber.value(bodcBottleNumber);
 
   /* loop over all records for this bottle number */
-  int i,n=sampleCount(bodcBottleNumber);
+  int i,n=sampleCount(bodcBottleNumber); double lon;
   for (i=0; i<n; ++i)
     {
       QString l=mvStr;
@@ -519,6 +519,25 @@ QStringList EventData::spreadsheetDataRecords(int bodcBottleNumber,
       l+=fmt.arg(eventInfo.samplingDevice);
       l+=fmt.arg(bodcBottleNumbers.at(bottleIdx));
       l+=fmt.arg(eventInfo.eventNumber);
+
+      lon=eventInfo.longitude; if (lon!=ODV::missDOUBLE && lon<0.) lon+=360.;
+      l+=fmt.arg(lon);
+      lon=eventInfo.startLongitude; if (lon!=ODV::missDOUBLE && lon<0.) lon+=360.;
+      l+=fmt.arg((lon==ODV::missDOUBLE) ? QString() : QString::number(lon));
+      lon=eventInfo.endLongitude; if (lon!=ODV::missDOUBLE && lon<0.) lon+=360.;
+      l+=fmt.arg((lon==ODV::missDOUBLE) ? QString() : QString::number(lon));
+
+      l+=fmt.arg(eventInfo.latitude);
+      l+=fmt.arg((eventInfo.startLatitude==ODV::missDOUBLE) ?
+                 QString() : QString::number(eventInfo.startLatitude));
+      l+=fmt.arg((eventInfo.endLatitude==ODV::missDOUBLE) ?
+                 QString() : QString::number(eventInfo.endLatitude));
+
+      l+=fmt.arg((eventInfo.startGregorianDay==ODV::missDOUBLE) ?
+                 QString() : isoDateFromGregorianDay(eventInfo.startGregorianDay));
+      l+=fmt.arg((eventInfo.endGregorianDay==ODV::missDOUBLE) ?
+                 QString() : isoDateFromGregorianDay(eventInfo.endGregorianDay));
+
       if (isSeaWater)
         {
           l+=fmt.arg((cellSampleIds.size()>0) ? cellSampleIds.at(i) : QString());

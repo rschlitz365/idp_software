@@ -17,6 +17,7 @@
 #include <QJsonObject>
 #include <QJsonValue>
 #include <QMap>
+#include <QMultiMap>
 #include <QPair>
 
 /**************************************************************************/
@@ -90,7 +91,9 @@ QString jsonStrValue(const QJsonValue& jsonVal,
 
 /**************************************************************************/
 void processGroup(const QString &dir,const QString &fn,
-                  const QString &lbl,const QJsonArray &jsonArr)
+                  const QString &lbl,const QJsonArray &jsonArr,
+                  QMultiMap<QString,QString> &allPrms,
+                  QMultiMap<QString,QString> &grpPrms)
 /**************************************************************************/
 /*!
 
@@ -98,14 +101,15 @@ void processGroup(const QString &dir,const QString &fn,
 
 */
 {
+  const QString fmt="%1 > %2 > %3\t%4\t%5";
   QStringList sl=QStringList()
    << "KEYWORD\tGROUP TITLE\tSUBGROUP\tPARAMETER\tUNITS\tPARAMETER DESCRIPTION"
    << "\t\t\t\t\t"
    << QString("%1\t\t\t\t\t").arg(lbl);
   int i,j,k,l,prmGroupCount=jsonArr.size(),groupCount,subGroupCount,prmCount;
-  QString s,keyword,groupName,subGroupName;
+  QString s,keyword,groupName,subGroupName,prmName,prmUnits,prmDescription;
   QJsonObject jObj,jGroupObj,jSubGroupObj,jPrmsObj;
-  QJsonArray jGroupArr,jSubGroupArr,jPrmsArr;
+  QJsonArray jGroupArr,jSubGroupArr,jPrmsArr; bool skipPrm;
   for (i=0; i<prmGroupCount; ++i)
     {
       jObj=jsonArr.at(i).toObject();
@@ -127,8 +131,7 @@ void processGroup(const QString &dir,const QString &fn,
                   subGroupName=jSubGroupObj.value("name").toString();
 
                   /* ignore ligands parameters for keyword DISSOLVED TEIS */
-                  if (keyword=="DISSOLVED TEIS" &&
-                      subGroupName.contains("ligands")) continue;
+                  skipPrm=(keyword=="DISSOLVED TEIS" && subGroupName.contains("ligands"));
 
                   sl << QString("\t\t%1\t\t\t").arg(subGroupName);
                   jPrmsArr=jSubGroupObj.value("subitems").toArray();
@@ -136,10 +139,19 @@ void processGroup(const QString &dir,const QString &fn,
                   for (l=0; l<prmCount; ++l)
                     {
                       jPrmsObj=jPrmsArr.at(l).toObject();
-                      sl << QString("\t\t\t%1\t%2\t%3")
-                            .arg(jPrmsObj.value("name").toString())
-                            .arg(jPrmsObj.value("unit").toString())
-                            .arg(jPrmsObj.value("label").toString());
+                      prmName=jPrmsObj.value("name").toString();
+                      prmUnits=jPrmsObj.value("unit").toString();
+                      prmDescription=jPrmsObj.value("label").toString();
+                      allPrms.insert(prmName,
+                                     fmt.arg(keyword).arg(groupName).arg(subGroupName)
+                                        .arg(prmUnits).arg(prmDescription));
+                      grpPrms.insert(prmName,
+                                     fmt.arg(keyword).arg(groupName).arg(subGroupName)
+                                        .arg(prmUnits).arg(prmDescription));
+
+                      if (!skipPrm)
+                        sl << QString("\t\t\t%1\t%2\t%3")
+                              .arg(prmName).arg(prmUnits).arg(prmDescription);
                     }
                 }
             }
@@ -182,12 +194,64 @@ int main()
   /* ensure that output directory exists */
   QDir().mkpath(idpPrmListIntermDir);
 
-  /* loop over all parameter groups */
+  QMultiMap<QString,QString> allPrms;
+  QList< QMultiMap<QString,QString> > grpPrmMaps;
   int i,prmGroupCount=prmGroups.size();
+
+  /* loop over all parameter groups: generate parameter lists per proup */
   for (i=0; i<prmGroupCount; ++i)
     {
+      grpPrmMaps.append(QMultiMap<QString,QString>());
       processGroup(idpPrmListIntermDir,prmGroups.at(i).first,
-                   prmGroups.at(i).second,jsonPrmGroupArr);
+                   prmGroups.at(i).second,jsonPrmGroupArr,
+                   allPrms,grpPrmMaps[i]);
+    }
+
+  const QString idpPrmListDiagDir=idpDiagnDir+"parameters/";
+  const QString fmt=QString("%1\t%2");
+  QDir().mkpath(idpPrmListDiagDir);
+  int j,k,duplCount,prmCount,totDuplCount; QStringList keys,ddl,dl,vl; QString key,fn;
+
+  /* loop over all parameter groups again: generate duplicate parameter lists per group */
+  for (i=0; i<prmGroupCount; ++i)
+    {
+      ddl.clear(); dl.clear(); sl.clear();
+      keys=grpPrmMaps.at(i).uniqueKeys(); prmCount=keys.size();
+      ddl.append(">>> Duplicates inside group"); ddl.append(""); totDuplCount=0;
+      if (prmCount<grpPrmMaps.at(i).size())
+        {
+          for (j=0; j<prmCount; ++j)
+            {
+              key=keys.at(j); vl=grpPrmMaps.at(i).values(key); duplCount=vl.size();
+              if (duplCount>1)
+                {
+                  for (k=0; k<duplCount; ++k)
+                    { ddl.append(fmt.arg(key).arg(vl.at(k))); }
+                  ddl.append(""); ++totDuplCount;
+                }
+            }
+        }
+      ddl.append(QString(">>> %1 duplicates inside group!").arg(totDuplCount)); ddl.append("");
+
+      ddl.append(">>> Duplicates outside group"); ddl.append(""); totDuplCount=0;
+      for (j=0; j<prmCount; ++j)
+        {
+          key=keys.at(j); vl=allPrms.values(key); duplCount=vl.size();
+          if (duplCount==1)
+            sl.append(key);
+          else
+            {
+              for (k=0; k<duplCount; ++k)
+                { ddl.append(fmt.arg(key).arg(vl.at(k))); }
+              ddl.append(""); ++totDuplCount; dl.append(key);
+            }
+        }
+      ddl.append(QString(">>> %1 duplicates outside group!").arg(totDuplCount)); ddl.append("");
+
+      fn=prmGroups.at(i).second; fn.replace(" ","_");
+      appendRecords(idpPrmListDiagDir+fn+"_unique_parameters.txt",sl,true);
+      appendRecords(idpPrmListDiagDir+fn+"_duplicate_parameters.txt",dl,true);
+      appendRecords(idpPrmListDiagDir+fn+"_duplicate_parameter_details.txt",ddl,true);
     }
 
   return 0;

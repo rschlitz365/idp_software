@@ -355,7 +355,7 @@ void EventsDB::diagnoseEventCorrections()
               slP << QString();
             }
 
-        slC << corr;
+          slC << corr;
         }
       else
         {

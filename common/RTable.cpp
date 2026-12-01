@@ -1,6 +1,8 @@
 /****************************************************************************
 **
-** Copyright (C) 2025 Reiner Schlitzer. All rights reserved.
+** Copyright (C) 1993-2026 Reiner Schlitzer. All rights reserved.
+**
+** This file is part of Ocean Data View.
 **
 ** This file is provided AS IS with NO WARRANTY OF ANY KIND, INCLUDING THE
 ** WARRANTY OF DESIGN, MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE.
@@ -12,8 +14,14 @@
 #include <QFile>
 #include <QTextStream>
 
+// #include "tools/stringTools.h"
 #include "globalFunctions.h"
 
+#if QT_VERSION >= QT_VERSION_CHECK(5,14,0)
+#define ENDL Qt::endl
+#else
+#define ENDL endl
+#endif
 
 /**************************************************************************/
 RTableRow::RTableRow(const QString& line,QChar splitChar)
@@ -244,6 +252,57 @@ int RTable::columnIndexOf(const QString& columnLabel)
 }
 
 /**************************************************************************/
+double RTable::firstDoubleValue(const QString& key,
+                                int columnIdx) const
+/**************************************************************************/
+/*!
+
+  \brief Retrieves the first token for key \a key and column index \a columnIdx
+  and converts the token to double.
+
+  \return The retrieved double value, or \c -1.e10 if the token cannot be
+  converted to double.
+*/
+{
+  bool ok; double d=firstTokenValue(key,columnIdx).toDouble(&ok);
+  return (ok) ? d : -1.e10;
+}
+
+/**************************************************************************/
+double RTable::firstDoubleValue(const QString& key,
+                                const QString& columnLabel) const
+/**************************************************************************/
+/*!
+
+  \brief Retrieves the first token for key \a key and column label \a columnLabel
+  and converts the token to double.
+
+  \return The retrieved double value, or \c -1.e10 if the token cannot be
+  converted to double.
+*/
+{
+  bool ok; double d=firstTokenValue(key,columnLabel).toDouble(&ok);
+  return (ok) ? d : -1.e10;
+}
+
+/**************************************************************************/
+QString RTable::firstTokenValue(const QString& key,
+                                int columnIdx) const
+/**************************************************************************/
+/*!
+
+  \brief Retrieves the first token for key \a key and column index \a columnIdx.
+
+  \return The retrieved token.
+
+  If \a key and/or \a columnIdx are invalid the returned token is empty.
+*/
+{
+  bool ok; QStringList sl=tokenValues(key,columnIdx,ok);
+  return (sl.isEmpty()) ? QString() : sl.at(0);
+}
+
+/**************************************************************************/
 QString RTable::firstTokenValue(const QString& key,
                                 const QString& columnLabel) const
 /**************************************************************************/
@@ -251,9 +310,9 @@ QString RTable::firstTokenValue(const QString& key,
 
   \brief Retrieves the first token for key \a key and column label \a columnLabel.
 
-  If \a key and/or \a columnIdx are invalid the returned string list is empty.
-
   \return The retrieved token.
+
+  If \a key and/or \a columnLabel are invalid the returned token is empty.
 */
 {
   bool ok; QStringList sl=tokenValues(key,columnLabel,ok);
@@ -417,9 +476,9 @@ bool RTable::saveAsSpreadsheet(const QString& fnOut,QChar sepChar)
   QTextStream out(&fi); out.setCodec("UTF-8");
 
   /* output the text */
-  out << header.join(sepChar) << endl;;
+  out << header.join(sepChar) << ENDL;
   for (it=constBegin(); it!=constEnd(); ++it)
-    { out << it.value().join(sepChar) << endl; }
+    { out << it.value().join(sepChar) << ENDL; }
 
   return true;
 }

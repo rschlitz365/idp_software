@@ -3,7 +3,9 @@
 
 /****************************************************************************
 **
-** Copyright (C) 2025 Reiner Schlitzer. All rights reserved.
+** Copyright (C) 1993-2026 Reiner Schlitzer. All rights reserved.
+**
+** This file is part of Ocean Data View.
 **
 ** This file is provided AS IS with NO WARRANTY OF ANY KIND, INCLUDING THE
 ** WARRANTY OF DESIGN, MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE.
@@ -62,6 +64,12 @@ public:
   int columnIndexOf(const QString& columnLabel);
   RTableRow emptyRow() const
   { return RTableRow(header.size()); }
+  double firstDoubleValue(const QString& key,
+                          int columnIdx) const;
+  double firstDoubleValue(const QString& key,
+                          const QString& columnLabel) const;
+  QString firstTokenValue(const QString& key,
+                          int columnIdx) const;
   QString firstTokenValue(const QString& key,
                           const QString& columnLabel) const;
   RTableRow headerRow() const
